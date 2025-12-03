@@ -1,37 +1,94 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 
 function App() {
   const [items, setItem] = useState([])
   const [product, setProduct] = useState('')
+  const [cargando, setCargando] = useState(true);
 
-  const addProduct = (e) => {
-    e.preventDefault()
+  useEffect(() => {
+    obtenerProductos();
+  }, []);
 
-    if (product.trim() !== '') {
-      setItem(prev => [...prev, {
-        id: crypto.randomUUID(),
-        productName: product.toLocaleUpperCase().trim(),
-        checked: false
-      }]);
+  const obtenerProductos = async () => {
+    try {
+      const res = await fetch("http://localhost:3000/productos");
+      const data = await res.json();
+      setItem(data)
+    } catch (error) {
+      console.error("Error al obtener items:", error);
+    } finally {
+      setCargando(false);
     }
+  };
 
-    setProduct('')
+  const addProduct = async (e) => {
+    e.preventDefault();
+
+    if (product.trim() === '') return;
+
+    const nuevoProducto = {
+      id: crypto.randomUUID(),
+      productName: product.toUpperCase().trim(),
+      checked: false
+    };
+
+    try {
+      const res = await fetch('http://localhost:3000/productos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nuevoProducto)
+      });
+
+      const data = await res.json();
+      console.log("Respuesta backend:", data);
+
+      await obtenerProductos()
+
+      setProduct('');
+    } catch (error) {
+      console.error("Error agregando producto:", error);
+    }
+  };
+
+  const createHandleRemoveItem = (id) => async () => {
+    try {
+      const res = await fetch('http://localhost:3000/productos', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+
+      const data = await res.json();
+      console.log("Respuesta backend:", data);
+
+      await obtenerProductos()
+
+    } catch (error) {
+      console.error("Error agregando producto:", error);
+    }
   }
 
-  const createHandleRemoveItem = (id) => () => {
-    setItem(prevItems => {
-      return prevItems.filter(currentItem => currentItem.id !== id)
-    })
+  const createHandleCheckProduct = (id) => async () => {
+
+    try {
+      const res = await fetch('http://localhost:3000/productos', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+
+      const data = await res.json();
+      console.log("Respuesta backend:", data);
+
+      await obtenerProductos()
+
+    } catch (error) {
+      console.error("Error agregando producto:", error);
+    }
   }
 
-  const createHandleCheckProduct = (id) => () => {
-    setItem(prevItems =>
-      prevItems.map(currentItem =>
-        currentItem.id === id ? { ...currentItem, checked: !currentItem.checked } : currentItem
-      )
-    )
-  }
+  if (cargando) return <p>Cargando usuarios...</p>;
 
   return (
     <>
